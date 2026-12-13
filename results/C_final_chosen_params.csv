@@ -1,0 +1,7 @@
+target,model,best_params
+uhi_day,model4_XGB,"{'max_depth': 1, 'n_estimators': 50}"
+uhi_day,model6_MLP,"{'mlpregressor__alpha': 10.0, 'mlpregressor__hidden_layer_sizes': (32, 16)}"
+uhi_day,model7_RK,{'nu': 0.5}
+uhi_night,model4_XGB,"{'max_depth': 2, 'n_estimators': 100}"
+uhi_night,model6_MLP,"{'mlpregressor__alpha': 10.0, 'mlpregressor__hidden_layer_sizes': (16,)}"
+uhi_night,model7_RK,{'nu': 0.5}

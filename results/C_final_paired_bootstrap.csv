@@ -1,0 +1,17 @@
+target,A,B,diff_low,diff_high,판정
+uhi_day,model1_LR,baseline_mean,-0.051,0.027,구분 안 됨
+uhi_day,model2_MLR,baseline_mean,-0.051,0.027,구분 안 됨
+uhi_day,model2_MLR,model1_LR,-0.003,0.003,구분 안 됨
+uhi_day,model3_RF,model2_MLR,-0.005,0.058,구분 안 됨
+uhi_day,model4_XGB,model2_MLR,-0.023,0.013,구분 안 됨
+uhi_day,model5_CNN,model2_MLR,-0.025,0.005,구분 안 됨
+uhi_day,model6_MLP,model2_MLR,-0.006,0.001,구분 안 됨
+uhi_day,model7_RK,model2_MLR,0.007,0.056,B가 더 좋음
+uhi_night,model1_LR,baseline_mean,-0.151,-0.009,A가 더 좋음
+uhi_night,model2_MLR,baseline_mean,-0.087,0.061,구분 안 됨
+uhi_night,model2_MLR,model1_LR,0.04,0.094,B가 더 좋음
+uhi_night,model3_RF,model2_MLR,-0.025,0.037,구분 안 됨
+uhi_night,model4_XGB,model2_MLR,-0.04,-0.006,A가 더 좋음
+uhi_night,model5_CNN,model2_MLR,-0.032,0.01,구분 안 됨
+uhi_night,model6_MLP,model2_MLR,-0.026,-0.004,A가 더 좋음
+uhi_night,model7_RK,model2_MLR,-0.076,-0.029,A가 더 좋음

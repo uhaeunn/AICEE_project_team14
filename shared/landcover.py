@@ -53,3 +53,43 @@ def add_landcover_columns(df, tif_path, radius_m=300):
     for k in ["green", "impervious", "water"]:
         out[f"{k}_{radius_m}"] = [r[k] for r in res]
     return out
+
+
+
+# ── 한강까지 거리 (담당: B, 02_features_B_v2와 똑같은 방법) ──
+def make_dist_han(tif_path, bounds=(126.70, 37.38, 127.25, 37.74)):
+    """
+    WorldCover 물(80) 영역에서 한강 본류를 잡고, 거리 계산 함수를 만들어 돌려줌
+    1) 다리로 끊긴 강 잇기 (binary_closing 6번)
+    2) 폭 약 100 m 미만 물길(지천·개천) 지우기 (binary_opening 5번)
+    3) 남은 물 덩어리 중 가장 큰 것 = 한강 본류
+    사용 예: dist_han = make_dist_han(tif); df['dist_han_m'] = dist_han(df['lat'], df['lon'])
+    """
+    from scipy import ndimage
+    from scipy.spatial import cKDTree
+    from rasterio.windows import from_bounds
+    M = 111_320
+    COS = np.cos(np.radians(37.55))
+    with rasterio.open(tif_path) as src:
+        win = from_bounds(*bounds, src.transform)
+        arr = src.read(1, window=win)
+        t = src.window_transform(win)
+    water = ndimage.binary_closing(arr == 80, structure=np.ones((3, 3)), iterations=6)
+    wide = ndimage.binary_opening(water, structure=np.ones((3, 3)), iterations=5)
+    lab, n = ndimage.label(wide)
+    sizes = ndimage.sum(wide, lab, range(1, n + 1))
+    han = lab == (np.argmax(sizes) + 1)
+    r, k = np.nonzero(han)
+    tree = cKDTree(np.c_[(t.c + (k + 0.5) * t.a) * M * COS, (t.f + (r + 0.5) * t.e) * M])
+
+    def dist_han(lats, lons):
+        d, _ = tree.query(np.c_[np.asarray(lons, dtype=float) * M * COS, np.asarray(lats, dtype=float) * M])
+        return np.round(d, 0)
+    return dist_han
+
+
+def add_han_distance(df, tif_path):
+    """df(lat, lon 열 필요)에 dist_han_m 열을 추가해서 반환 (add_landcover_columns와 같은 쓰임새)"""
+    out = df.copy()
+    out['dist_han_m'] = make_dist_han(tif_path)(out['lat'], out['lon'])
+    return out
