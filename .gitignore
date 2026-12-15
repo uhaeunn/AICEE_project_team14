@@ -1,7 +1,13 @@
+# raw data: too large / downloaded by the notebooks
 data_raw/**
-!data_raw/**/.keep
-*.tif
-models/*.joblib
+!data_raw/README.md
+
+# rebuilt automatically from labels_v2 + features_v2 (see shared/repro.py)
+data_processed/test_LOCKED*.csv
+
+# dummy files from the setup phase
+*_dummy*
+
 __pycache__/
 .ipynb_checkpoints/
-test_LOCKED.csv
+.DS_Store
