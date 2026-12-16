@@ -1,108 +1,95 @@
-# 서울 S-DoT 센서 기반 동네별 도시 열섬 예측
+# Predicting Seoul's night-time urban heat island from land cover
 
-도시데이터 센서(S-DoT) 기온과 센서 주변 토지피복(녹지·불투수면·수공간) 비율로
-센서가 없는 지역의 낮·밤 열섬 강도를 예측한다.
+AICEE (AI for Civil & Environmental Engineering) 2026-2 term project · Team 14
+Yeseul Kim (A) · Jeongjun Ahn (B) · Chaehyun Song (C) · Haeun Yoo (D)
 
-인공지능과 건설환경공학 텀프로젝트 14조 · 김예슬, 안정준, 송채현, 유하은
+We predict the urban heat island (UHI) intensity of Seoul neighborhoods, by day (13–16h) and at night (0–5h), from satellite land cover around each S-DoT temperature sensor. We test the models on five whole districts that were never used for training, and map night-time UHI on a 250 m grid.
 
-## 폴더 구조
+**Main result (night, 151 test sensors in 5 unseen districts):** simple linear regression on green share (RMSE 0.659 °C) and regression kriging (0.675 °C) tie for best; both beat the Seoul-mean baseline (0.742 °C). By day, no model is distinguishable from the baseline.
+
+## Quick start (Google Colab, nothing to download)
+
+1. Open any notebook in `notebooks/` in Colab (File → Open notebook → GitHub → paste this repository URL).
+2. Run all cells. The first cell clones this repository to `/content/AICEE_project_team14` and uses the data inside it, so no Google Drive is needed.
+
+## Quick start (local)
+
+```bash
+git clone https://github.com/uhaeunn/AICEE_project_team14.git
+cd AICEE_project_team14
+pip install -r requirements.txt
+cd notebooks
+jupyter lab        # run the notebooks from inside notebooks/
+```
+
+The first cell of every notebook finds the repository root automatically (`..` from `notebooks/`). To run from somewhere else, set `AICEE_BASE=/path/to/AICEE_project_team14`.
+
+## What runs from this repository alone
+
+| Notebook | What it does | Needs raw data? | Approx. time (CPU) |
+|---|---|---|---|
+| `01_labels_A` | S-DoT hourly temperature → UHI intensity per sensor (`labels.csv`) | **Yes** (S-DoT CSV + sensor location xlsx) | minutes |
+| `02_features_B` | Green / water / impervious share within 300 m and distance to the Han River (`features.csv`) | **Yes** (WorldCover tile, downloaded automatically) | minutes |
+| `03_merge_split_C` | Merge, split by district (5 test districts), **final one-time test scoring**, paired bootstrap | No | ~5 min |
+| `11_model1_linear_A` | Baseline (Seoul mean) + simple linear (green share) | No | seconds |
+| `12_model2_multilinear_B` | Multiple linear + VIF check | No | seconds |
+| `13_model3_RF_C` | Random forest | No | < 1 min |
+| `14_model4_XGB_D` | XGBoost with nested district CV, SHAP | No | a few min |
+| `15_model5_CNN_D` | CNN on 64×64 land-cover patches | Uses `patches_64px.npz` (included); WorldCover tile for patch figures | long on CPU (use a GPU runtime) |
+| `15b_cnn_test_pred_D` | CNN predictions for the test sensors | **Yes** (WorldCover tile, to crop test patches) | minutes |
+| `16_model6_MLP_A` | MLP with nested district CV | No | a few min |
+| `17_model7_kriging_A` | Regression kriging (linear trend + Gaussian-process residuals) | No | a few min |
+| `20_map_D` | Final 250 m night heat map (static PNG + interactive HTML) | No (grid features cached in `data_processed/`) | a few min |
+
+**Run order:** `01 → 02 → 03 (sections 1–5) → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 15b → 03 (section 6, final scoring) → 20`.
+From this repository you can start at `03` or at any model notebook, because the processed data are included.
+
+Do not run two notebooks at the same time: every model notebook appends to `results/cv_scores.csv`, and parallel runs can overwrite each other's rows.
+
+## Data
+
+| File | Rows | Content |
+|---|---|---|
+| `data_processed/labels_v2.csv` | 960 sensors | `sensor_id, gu, lat, lon, uhi_day, uhi_night` |
+| `data_processed/features_v2.csv` | 960 sensors | `green_300, impervious_300, water_300, dist_han_m` |
+| `data_processed/train_v2.csv` | 809 sensors | training set (20 districts) = labels + features |
+| `data_processed/test_LOCKED_v2.csv` | 151 sensors | **not stored**; rebuilt automatically by the first cell from `labels_v2` + `features_v2` for the 5 test districts (Yongsan, Seongbuk, Seodaemun, Geumcheon, Gangdong) |
+| `data_processed/grid_250m_features.csv` | 9,728 cells | land-cover inputs on the 250 m map grid |
+| `data_processed/patches_64px.npz` | 809 | 64×64 three-channel land-cover patches for the CNN |
+| `data_processed/labels.csv`, `features.csv`, `train.csv` | | first version (v1), kept for the history in `03`; superseded by `_v2` |
+
+**Versions.** v1 used 961 sensors. We later found one sensor (OC3CL200256, Majang-dong) installed in a basement machine room, removed it, recomputed UHI intensity and re-ran every model (v2, 960 sensors). All reported results use v2.
+
+**Test set.** During the project the test file was kept outside the shared folder so that no one could look at it before the single final scoring on 2026-12-11. After scoring, the same 151 rows are rebuilt from the public `labels_v2` + `features_v2`. Scores from that run are in `results/recorded/C_final_test_scores.csv`.
+
+**Sources (both public).**
+- S-DoT urban data sensors, Seoul Open Data Plaza (서울 열린데이터광장), hourly temperature, 3–30 August 2026, and the sensor location file. Place the downloaded CSV files and the location `.xlsx` in `data_raw/sdot/` to re-run `01`.
+- ESA WorldCover 10 m 2021 v200, tile `N36E126` (Zanaga et al., 2022, CC BY 4.0). `02` downloads it to `data_raw/worldcover/` automatically.
+- Seoul district boundaries: southkorea/seoul-maps (kostat 2013), downloaded by `20`.
+
+Raw data are not committed (size and licence); see `data_raw/README.md`.
+
+## Method in one paragraph
+
+Target: UHI intensity = sensor temperature − median of all Seoul sensors at the same hour, averaged over 13–16h (day) and 0–5h (night). Inputs: green share, water share and distance to the Han River within 300 m (impervious share dropped, VIF 275–301 with green share). Validation: 20-fold leave-one-district-out cross-validation on 809 training sensors; hyperparameters chosen only inside the training districts (nested CV); the 151 sensors of five held-out districts scored once. Models: Seoul-mean baseline, simple linear, multiple linear, random forest, XGBoost, CNN, MLP, regression kriging. Shared scoring code is in `shared/evaluate.py`; land-cover features in `shared/landcover.py`.
+
+## Repository layout
 
 ```
-AICEE_project/
-├─ data_raw/          원본 (수정 금지, GitHub에 안 올림)
-│   ├─ sdot/          열린데이터광장 S-DoT 주간 CSV + 설치 위치정보.xlsx
-│   └─ worldcover/    ESA WorldCover 10m 지도 (.tif)
-├─ data_processed/    labels.csv, features.csv, train.csv / *_dummy.csv = 코드 연습용 가짜 데이터
-├─ shared/            evaluate.py(평가), landcover.py(비율 계산), make_dummy_data.py
-├─ notebooks/         01~03 데이터, 11~14 모델, 20 지도
-├─ models/            학습된 모델 파일 (14 → 20 지도에서 재사용, GitHub에 안 올림)
-└─ results/           cv_scores.csv(실제 점수 기록), cv_scores_dummy.csv(가짜 데이터 점수), 그래프 png
+data_raw/          raw inputs (not committed; see data_raw/README.md)
+data_processed/    processed tables used by all model notebooks
+shared/            evaluate.py (CV, metrics, bootstrap), landcover.py (300 m shares, Han distance), repro.py (paths, test file)
+notebooks/         01–03 data, 11–17 models, 20 map (letter = owner: A Yeseul, B Jeongjun, C Chaehyun, D Haeun)
+models/            trained CNN weights used by 15b (other models are re-trained by their notebooks)
+results/           written by the notebooks; results/recorded/ holds the scores from our own runs for comparison
 ```
 
-## 노트북 실행 순서 / 담당
+## Reproducibility notes
 
-노트북 파일명 끝 알파벳: A = 예슬, B = 정준, C = 채현, D = 하은
-
-| 순서 | 노트북                  | 내용                                                    | 담당 |
-| ---- | ----------------------- | ------------------------------------------------------- | ---- |
-| 1    | 01_labels_A             | 기온 정리 → 열섬 강도 → labels.csv                      | 예슬 |
-| 2    | **02_features_B_v2**    | 센서 주변 300m 토지피복 비율 + 한강 거리 → features.csv | 정준 |
-| 3    | **03_merge_split_C_v2** | 합치기 → 자치구 단위 학습/테스트 분할 → train.csv       | 채현 |
-| 4    | 11_model1_linear_A      | 서울 평균 기준선 + 단순 선형회귀(녹지만)                | 예슬 |
-| 4    | 12_model2_multilinear_B | 다중 선형회귀                                           | 정준 |
-| 4    | 13_model3_RF_C          | 랜덤포레스트                                            | 채현 |
-| 4    | 14_model4_XGB_D         | XGBoost (Nested CV 튜닝)                                | 하은 |
-| 5    | 20_map_D                | 서울 격자 예측 → 낮·밤 열섬 지도                        | 하은 |
-
-> `02_features_B`, `03_merge_split_C`는 처음 틀이고, **최종본은 `_v2`** 이다.
-
-## 데이터 요약
-
-| 항목         | 내용                                                                                         |
-| ------------ | -------------------------------------------------------------------------------------------- |
-| 기간         | 2026-08-03 ~ 2026-08-30 (4주, 672시간)                                                       |
-| 낮 / 밤      | 13~16시 / 0~5시 (한국 시간)                                                                  |
-| 열섬 강도    | 센서 기온 − 같은 시각 서울 전체 센서 중앙값 (℃)                                              |
-| labels.csv   | 센서 963개, 25개 구 (측정 70% 미만·기온 없음 201개, 고장값 3개, 서울 밖 서울대공원 4개 제외) |
-| features.csv | 센서 961개 (원본 좌표 오류 3개 제외), 반경 300m 토지피복 비율 + 한강 본류까지 거리           |
-| train.csv    | 센서 810개, 20개 구                                                                          |
-| 테스트       | 센서 151개, 5개 구 (용산·성북·서대문·금천·강동, 서울 5개 권역에서 1개씩) · GitHub에 안 올림  |
-
-## 공통 열 이름
-
-| 열                                         | 뜻                                          |
-| ------------------------------------------ | ------------------------------------------- |
-| `sensor_id`                                | 센서 번호 (labels와 features를 합치는 기준) |
-| `gu`                                       | 자치구 (예: 마포구)                         |
-| `lat`, `lon`                               | 위도, 경도 (WGS84)                          |
-| `uhi_day`, `uhi_night`                     | 낮·밤 열섬 강도 (℃)                         |
-| `green_300`, `impervious_300`, `water_300` | 반경 300m 녹지·불투수면·수공간 비율 (0~1)   |
-| `dist_han_m`                               | 한강 본류까지 거리 (m)                      |
-
-## 평가 방법
-
-- 주 지표 **RMSE**(℃), 보조 지표 MAE, R²
-- 학습용 안에서 **자치구 단위 교차검증**(구 하나씩 빼고 검증)으로 모델 선택·비교
-- 모델 4개 확정 후 테스트 5개 구로 **한 번만** 채점, RMSE에 95% 신뢰구간(부트스트랩) 표기
-
-## 강의 기준 체크리스트 (6주차 '팀 프로젝트 신뢰성 프로토콜' 8단계)
-
-| 단계               | 우리 프로젝트에서                                            | 어디서          |
-| ------------------ | ------------------------------------------------------------ | --------------- |
-| 1. 배포 상황 정의  | 센서 없는 '새 동네(구)'의 열섬 예측                          | 제안서          |
-| 2. 그에 맞게 분할  | 자치구 단위 분할, 테스트 5개 구 잠금                         | 03              |
-| 3. 베이스라인 먼저 | 서울 평균 → 단순 선형회귀                                    | 11              |
-| 4. CV로 선택       | 구 단위 교차검증, 전처리는 Pipeline 안, XGB 튜닝은 Nested CV | evaluate.py, 14 |
-| 5. 누수 점검       | 입력은 예측 시점에 아는 값만, 중요도 상위에 ID·좌표 없는지   | 02, 13, 14      |
-| 6. 테스트는 한 번  | RMSE + 95% 신뢰구간, 모델 차이는 paired bootstrap            | 03              |
-| 7. 오류 분석       | 실패 사례 4개, 잔차 vs 변수, 구별 성능                       | 11~14           |
-| 8. 불확실성·한계   | 학습 범위(외삽 불가) 표시, 중요도 ≠ 원인                     | 13, 20          |
-
-그 밖에: 2주차(EDA 먼저, 결측 원인, 이상치 vs 극한 사건), 3주차(잔차 그림, VIF 다중공선성, 표준화 계수), 5주차(같은 폴드로 공정 비교, 평균 ± 표준편차 보고, 순열 중요도).
-
-## 팀 규칙
-
-1. 노트북 하나는 한 사람만 편집 (남의 것은 '사본 만들기')
-2. 파일 수정 시 덮어쓰지 말고 `_v2` 붙이고 단톡 공지
-3. `random_state = 42` 고정
-4. 모든 모델은 `shared/evaluate.py`의 `cv_by_district`로만 평가
-5. 테스트 데이터는 채현만 보관, 마지막에 한 번만 채점
-6. 그래프 파일명: `이니셜_fig번호_설명.png`
-
-## 데이터 출처 (재현 방법)
-
-- S-DoT 환경정보: [서울 열린데이터광장 「스마트서울 도시데이터 센서(S-DoT) 환경정보(실시간)」](https://data.seoul.go.kr/dataList/OA-22833/S/1/datasetView.do)
-  - 주간 CSV 4개 (`08.03-08.09`, `08.10-08.16`, `08.17-08.23`, `08.24-08.30`) + 「환경정보 설치 위치정보.xlsx」
-  - 공공누리 제1유형 (출처 표시)
-- 토지피복: [ESA WorldCover 10m 2021 v200](https://worldcover2021.esa.int/download), 서울 포함 타일 (Map 파일)
-  - CC BY 4.0, © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
-- 위 파일을 `data_raw/`에 넣고 노트북 01 → 02_v2 → 03_v2 → 11~14 → 20 순서로 실행
-- 03_v2는 테스트 데이터를 실행한 사람의 개인 드라이브에 저장한다 (공유 폴더·GitHub에 올리지 않음)
-
-## 실행 환경
-
-Google Colab (pandas, scikit-learn, xgboost 기본 설치 / rasterio는 노트북에서 pip 설치)
-
-## 생성형 AI 사용
-
-나중에 정리합니두아..ㅎㅎ
+- `RANDOM_STATE = 42` everywhere. We re-ran `11, 12, 13, 14, 16, 17, 03, 20` from a fresh copy of this repository (Python 3.13, pandas 3.0, scikit-learn 1.9, xgboost 3.4) and compared with `results/recorded/`:
+  - Baseline, linear, multiple linear, RF and kriging: CV and test RMSE identical to three decimals (night test: baseline 0.742, LR 0.659, RK 0.675; LR − RK interval [−0.013, +0.043]).
+  - XGBoost and MLP: within 0.001 °C in CV. Some grid settings score almost the same, so a different library version can pick a neighbouring setting (in our check: night XGBoost depth 1 · 200 trees instead of depth 2 · 100, test RMSE 0.700 instead of 0.704). Conclusions do not change.
+  - Map (`20`): same length scale (1.74 km), same out-of-range share (14.1%).
+- The CNN (`15`) depends on PyTorch, hardware and seeds; expect small differences. `03` reads the CNN test predictions from `results/D_cnn_test_pred.csv` (included), so the final scoring runs without re-training the CNN.
+- Notebook outputs in this repository are from our own Colab runs.
+- Generative-AI use is documented in the report appendix.
