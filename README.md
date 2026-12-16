@@ -44,6 +44,8 @@ The first cell of every notebook finds the repository root automatically (`..` f
 **Run order:** `01 → 02 → 03 (sections 1–5) → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 15b → 03 (section 6, final scoring) → 20`.
 From this repository you can start at `03` or at any model notebook, because the processed data are included.
 
+**CNN notebooks (`15`, `15b`): run `02` first.** Both read the WorldCover tile in `data_raw/worldcover/`, which is not committed; `02` downloads it. Without it the first cell stops with an `IndexError`. You can skip `15b`: its output `results/D_cnn_test_pred.csv` is already included, and `15b` stops on purpose (`이미 있음` assert) rather than overwrite it. To re-run it anyway, delete or rename that file first.
+
 Do not run two notebooks at the same time: every model notebook appends to `results/cv_scores.csv`, and parallel runs can overwrite each other's rows.
 
 ## Data
